@@ -39,7 +39,7 @@ LAUNCHERS = ["start", "start.sh", "startAll", "startAll.sh", "start_all.sh", "lo
              "startlocal.sh", "start_team", "start_team.sh", "startlocal", "run.sh",
              "start-team.sh"]
 # comando que arranca a un equipo SS2DTR completo (igual que localStartAll de SS2DTR)
-SS2D_CMD = ("for n in $(seq 1 12); do bash ./start 127.0.0.1 . $n & "
+SS2D_CMD = ("for n in $(seq 1 12); do bash ./start " + os.environ.get("RC_HOST", "127.0.0.1") + " . $n & "
             "if [ $n = 1 ]; then sleep 2; else sleep 0.3; fi; done")
 IMAGES = [  # (glibc máx, glibcxx máx, imagen)
     ((2, 31), (3, 4, 28), "ubuntu:20.04"),

@@ -46,7 +46,7 @@ DEST = os.environ.get("RC26_DIR", os.path.expanduser("~/rc/teams/rc26"))
 CONF = os.path.join(DEST, "rivales_rc26.conf")
 TANDAS = os.path.expanduser(os.environ.get("TANDAS_DIR", "~/rc/logs/tandas"))
 HELIOS_BASE = os.path.expanduser("~/rc/teams/base_teams/helios-base-support-v18/src")
-SS2D_CMD = ("for n in $(seq 1 12); do bash ./start 127.0.0.1 . $n & "
+SS2D_CMD = ("for n in $(seq 1 12); do bash ./start " + os.environ.get("RC_HOST", "127.0.0.1") + " . $n & "
             "if [ $n = 1 ]; then sleep 2; else sleep 0.3; fi; done; wait")
 CONT = "rc_tanda_rival"
 

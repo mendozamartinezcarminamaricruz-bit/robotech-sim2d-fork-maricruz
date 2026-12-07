@@ -255,7 +255,7 @@ lanzar_rival() {   # $1 = fila de OPPONENTS
   # comando que arranca al equipo completo dentro de su carpeta
   if [ "$style" = ss2d ]; then
     # formato oficial del torneo (SS2DTR): ./start IP RUTA NUM, un jugador por llamada; 12 = coach
-    cmd='for n in $(seq 1 12); do bash ./start 127.0.0.1 . $n & if [ $n = 1 ]; then sleep 2; else sleep 0.3; fi; done; wait'
+    cmd='for n in $(seq 1 12); do bash ./start '"${RC_HOST:-127.0.0.1}"' . $n & if [ $n = 1 ]; then sleep 2; else sleep 0.3; fi; done; wait'
   else
     [ "$style" = hp ] && args="-h localhost -p 6000"
     cmd="bash $launch $args"
