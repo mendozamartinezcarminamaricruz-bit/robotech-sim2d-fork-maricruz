@@ -267,6 +267,14 @@ Strategy::read( const std::string & formation_dir )
         std::cerr << "Failed to read after-goal T RIGHT formation from " << configpath + AFTER_GOAL_FORMATION_CONF_T_Right << std::endl;
     }
 
+    // Si falta alguna formación de festejo (R/T), usar la de kick-off para que
+    // getFormation() nunca devuelva nulo tras un gol (eso tumbaba a los jugadores).
+    if ( ! M_after_goal_r_left_formation )  M_after_goal_r_left_formation  = M_before_kick_off_formation;
+    if ( ! M_after_goal_r_right_formation ) M_after_goal_r_right_formation = M_before_kick_off_formation;
+    if ( ! M_after_goal_t_left_formation )  M_after_goal_t_left_formation  = M_before_kick_off_formation;
+    if ( ! M_after_goal_t_right_formation ) M_after_goal_t_right_formation = M_before_kick_off_formation;
+    M_after_goal_formation = M_after_goal_r_left_formation;
+
     ///////////////////////////////////////////////////////////
     M_normal_formation = createFormation( configpath + NORMAL_FORMATION_CONF );
     if ( ! M_normal_formation )
@@ -1528,7 +1536,7 @@ Strategy::getFormation( const WorldModel & wm ) const
                 if ( wm.ourSide() == rcsc::LEFT )
                 {
                     // std::cerr << "[DEBUG AfterGoal] Returning R LEFT formation" << std::endl;
-                    return M_after_goal_formation;
+                    return M_after_goal_r_left_formation;
                 }
                 else
                 {

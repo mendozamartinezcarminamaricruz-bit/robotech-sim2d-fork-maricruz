@@ -134,6 +134,7 @@ configurar_cmake() {   # se llama dentro de build/
 }
 
 detener_todo() {
+  local row name rt dir
   if [ -f "$ANALIZADOR_PID" ]; then
     local analizador_pid
     analizador_pid=$(cat "$ANALIZADOR_PID")
