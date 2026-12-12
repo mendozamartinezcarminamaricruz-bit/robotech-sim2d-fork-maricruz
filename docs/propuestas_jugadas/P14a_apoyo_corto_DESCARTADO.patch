@@ -1,0 +1,168 @@
+diff --git a/src/player/bhv_basic_move.cpp b/src/player/bhv_basic_move.cpp
+index ee4359d..2c6a5bc 100644
+--- a/src/player/bhv_basic_move.cpp
++++ b/src/player/bhv_basic_move.cpp
+@@ -56,6 +56,10 @@
+ 
+ #include <rcsc/common/logger.h>
+ #include <rcsc/common/server_param.h>
++#include <rcsc/geom/segment_2d.h>
++
++#include <cstdlib>
++#include <iostream>
+ 
+ #include "neck_offensive_intercept_neck.h"
+ #include <rcsc/player/soccer_intention.h>
+@@ -64,6 +68,23 @@
+ 
+ using namespace rcsc;
+ 
++namespace {
++// P14 (bloque B, retención): se lee UNA vez del entorno para comparar
++// con/sin el cambio usando el MISMO binario (sin recompilar):
++//   ROBOTECH_RETENCION=0  -> desactivado (comportamiento anterior)
++bool
++p14_retencion_on()
++{
++    static const bool on = [](){
++        const char * e = std::getenv( "ROBOTECH_RETENCION" );
++        const bool v = ! ( e && e[0] == '0' );
++        std::cerr << "RoboTech P14 retencion: " << ( v ? "ON" : "OFF" ) << std::endl;
++        return v;
++    }();
++    return on;
++}
++}
++
+ /*-------------------------------------------------------------------*/
+ /*!
+ 
+@@ -468,6 +489,104 @@ Bhv_BasicMove::execute( PlayerAgent * agent )
+         }
+     }
+ 
++    // ── P14 (bloque B): apoyo corto para retener el balón ───────────────────
++    // Datos RC26: 3.5 pases por posesión (top 4: ~10) y 79.6 % de precisión.
++    // Con un compañero con el balón, los medios 6-8 solo buscaban huecos
++    // HACIA ADELANTE y cerca de un rival (3-ring "arrastrar marcas", Voronoi):
++    // el portador se quedaba sin un pase corto y seguro. Aquí el medio se
++    // ofrece a 6-14 m del portador, con la línea de pase libre de rivales,
++    // aunque sea al lado o un poco atrás. El 6 apoya por detrás del balón;
++    // el 7 y el 8 por delante o al lado. Solo roles 6-8 (no toca a 9-11).
++    // Se apaga con ROBOTECH_RETENCION=0.
++    bool p14_support = false;
++    if ( p14_retencion_on()
++         && ! forward_run_active
++         && ! o1_slot
++         && ( role >= 6 && role <= 8 )
++         && wm.kickableTeammate()
++         && wm.gameMode().type() == GameMode::PlayOn
++         && wm.ball().pos().x > -36.0
++         && wm.ball().distFromSelf() < 25.0
++         && wm.self().stamina() > ServerParam::i().staminaMax() * 0.40 )
++    {
++        const Vector2D bpos = wm.ball().pos();
++        const double radii[] = { 7.0, 10.0, 13.0 };
++        const int n_dirs = 12;
++        Vector2D best_pos = target_point;
++        double best_score = -1.0e9;
++        bool found = false;
++
++        for ( double r : radii )
++        {
++            for ( int d = 0; d < n_dirs; ++d )
++            {
++                const double rad = ( 360.0 / n_dirs * d ) * M_PI / 180.0;
++                const Vector2D cand( bpos.x + r * std::cos( rad ),
++                                     bpos.y + r * std::sin( rad ) );
++
++                if ( cand.x > 48.0 || cand.x < -45.0 ) continue;
++                if ( cand.absY() > 31.0 ) continue;
++                if ( cand.x > wm.offsideLineX() - 0.5 ) continue;
++                // el 6 protege por detrás; el 7 y el 8 no se van muy atrás
++                if ( role == 6 && cand.x > bpos.x + 2.0 ) continue;
++                if ( role != 6 && cand.x < bpos.x - 6.0 ) continue;
++                // no romper la forma: cerca de mi posición de formación
++                const double from_home = cand.dist( homePos );
++                if ( from_home > 15.0 ) continue;
++
++                // línea de pase: distancia del rival más cercano al segmento
++                const Segment2D lane( bpos, cand );
++                double lane_clear = 10.0;
++                double cand_opp = 10.0;
++                const PlayerObject * cand_nearest = nullptr;
++                for ( const PlayerObject * opp : wm.opponents() )
++                {
++                    if ( ! opp || opp->isGhost() ) continue;
++                    lane_clear = std::min( lane_clear, lane.dist( opp->pos() ) );
++                    const double od = opp->pos().dist( cand );
++                    if ( od < cand_opp )
++                    {
++                        cand_opp = od;
++                        cand_nearest = opp;
++                    }
++                }
++                if ( lane_clear < 2.0 ) continue;   // pase cortable: descartar
++
++                // llego antes que el rival más cercano a ese punto
++                const double my_dist = me.dist( cand );
++                const double my_cycles = wm.self().playerType().cyclesToReachDistance( my_dist );
++                const double opp_cycles = ( cand_nearest && cand_nearest->playerTypePtr()
++                                            ? cand_nearest->playerTypePtr()->cyclesToReachDistance( cand_opp )
++                                            : cand_opp );
++                if ( my_cycles > opp_cycles - 1.0 ) continue;
++
++                double score = lane_clear * 1.0           // pase limpio
++                             + cand_opp * 0.6             // lejos de rivales
++                             - from_home * 0.15           // mantener la forma
++                             - my_dist * 0.10;            // no correr de más
++                if ( role != 6 )
++                    score += ( cand.x - bpos.x ) * 0.15;  // 7/8: leve premio adelante
++
++                if ( score > best_score )
++                {
++                    best_score = score;
++                    best_pos = cand;
++                    found = true;
++                }
++            }
++        }
++
++        if ( found )
++        {
++            target_point = best_pos;
++            p14_support = true;
++            dlog.addText( Logger::TEAM,
++                          __FILE__": P14 apoyo corto → (%.1f, %.1f) score=%.2f",
++                          best_pos.x, best_pos.y, best_score );
++            agent->debugClient().addMessage( "P14Apoyo" );
++        }
++    }
++
+     // F2.1 (2026-07-06, cambio único de tanda): bhv_scape_voronoi de Cyrus —
+     // carreras profundas SOSTENIDAS (IntentionScape persiste entre ciclos, no
+     // re-decide cada 100ms) hacia huecos Voronoi cerca del área. Cubre la
+@@ -475,6 +594,7 @@ Bhv_BasicMove::execute( PlayerAgent * agent )
+     // al 2º palo (ball.x>25) dan. Sus gates internos (can_scape) limitan
+     // zona/roles; aquí solo iniciativa + stamina.
+     if ( ! forward_run_active
++         && ! p14_support   // P14
+          && ! o1_slot   // P09: no arrastrar a P7/P8 fuera de su casilla O1
+          && our_team_has_initiative
+          && wm.self().stamina() > ServerParam::i().staminaMax() * 0.40 )
+@@ -487,6 +607,7 @@ Bhv_BasicMove::execute( PlayerAgent * agent )
+     }
+ 
+     if ( ! forward_run_active
++         && ! p14_support   // P14
+          && std::min(self_min, mate_min) < opp_min ){
+         if (Bhv_Unmark().execute(agent))
+             return true;
+@@ -506,6 +627,7 @@ Bhv_BasicMove::execute( PlayerAgent * agent )
+     // Among valid positions, pick the one closest to an opponent
+     // (to drag defenders and create space for others).
+     if ( wm.kickableTeammate()
++         && ! p14_support   // P14
+          && role >= 6
+          && wm.self().stamina() > ServerParam::i().staminaMax() * 0.45
+          && wm.ball().pos().x > -25.0

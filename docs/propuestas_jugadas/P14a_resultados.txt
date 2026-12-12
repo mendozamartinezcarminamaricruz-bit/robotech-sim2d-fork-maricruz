@@ -1,0 +1,18 @@
+RoboTech — base_medio (10 partidos) vs p14_on (10 partidos)
+
+Métrica                          base_medio     p14_on     cambio
+Goles a favor                          0.20       0.70      +0.50  ✔
+Goles en contra                        4.30       5.00      +0.70  ✘
+Diferencia de goles                   -4.10      -4.30      -0.20  ✘
+Posesión %                            39.33      38.26      -1.06
+Precisión de pase %                   82.26      82.46      +0.20  ✔
+Pases por posesión                     3.89       3.83      -0.05  ✘
+Remates                                1.60       1.30      -0.30  ✘
+Remates centrales %                   50.00      61.54     +11.54  ✔
+Ataque por el centro %                12.83      12.77      -0.07
+Posesión en tercio rival %            37.30      29.29      -8.01  ✘
+Altura línea defensiva (x)           -18.44     -20.97      -2.53
+Largo del bloque (m)                  30.10      29.63      -0.47
+Recuperaciones en campo rival          3.70       2.60      -1.10
+
+Con pocos partidos hay mucho ruido: fíjate sobre todo en GA/DG y en las métricas que el parche debía mover (P12: bloque y línea).
