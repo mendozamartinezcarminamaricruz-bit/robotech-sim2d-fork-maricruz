@@ -1,0 +1,54 @@
+diff --git a/src/player/planner/strict_check_pass_generator.cpp b/src/player/planner/strict_check_pass_generator.cpp
+index 2dc7c45..2d64953 100644
+--- a/src/player/planner/strict_check_pass_generator.cpp
++++ b/src/player/planner/strict_check_pass_generator.cpp
+@@ -57,6 +57,39 @@
+ #include <limits>
+ #include <sstream>
+ #include <cmath>
++#include <cstdlib>
++#include <iostream>
++
++namespace {
++// P14b (bloque B, retención): margen de seguridad de los pases directos y
++// "leading" (D/L). El generador aceptaba un pase si el receptor llegaba
++// apenas 1 ciclo antes que el rival: con el ruido de la percepción eso es
++// casi una moneda al aire (precisión de pase 79.6 % en RC26; top 4 ~93 %).
++// Ahora, fuera de la zona de definición, el receptor debe ganarle al rival
++// por un margen extra de ciclos. El pase al hueco (T) y los pases dentro de
++// la zona de definición (x > 25, bloque C) no cambian.
++// Se apaga con ROBOTECH_PASE_SEGURO=0.
++bool
++p14b_on()
++{
++    static const bool on = [](){
++        const char * e = std::getenv( "ROBOTECH_PASE_SEGURO" );
++        const bool v = ! ( e && e[0] == '0' );
++        std::cerr << "RoboTech P14b pase seguro: " << ( v ? "ON" : "OFF" ) << std::endl;
++        return v;
++    }();
++    return on;
++}
++
++int
++p14b_margen( const rcsc::Vector2D & receive_point )
++{
++    if ( ! p14b_on() ) return 0;
++    if ( receive_point.x > 25.0 ) return 0;   // zona de definición: sin cambio
++    if ( receive_point.x < 0.0 ) return 2;    // campo propio: perderla es gol
++    return 1;                                 // medio campo
++}
++}
+ 
+ #define DEBUG_PROFILE
+ 
+@@ -1320,7 +1353,8 @@ StrictCheckPassGenerator::createPassCommon( const WorldModel & wm,
+         }
+         else
+         {
+-            if ( o_step + risk <= step + ( kick_count - 1 ) )
++            // P14b: margen extra de seguridad para pases D/L
++            if ( o_step + risk <= step + ( kick_count - 1 ) + p14b_margen( receive_point ) )
+             {
+                 failed = true;
+             }
